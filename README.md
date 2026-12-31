@@ -19,3 +19,4 @@ Design: feasibility-build-plan-2026-12-31.md
 - `app/caller_ledger.py` — alpha-channel call recording + outcome scorecard
 - `app/early_buyers.py` — earliest wallets on graduated coins via Solana RPC; repeat wallets = smart-money candidates
 - `app/dashboard.py` — static HTML dashboard (stats, dev leaderboard, narrative clusters)
+- `app/api.py` — FastAPI live dashboard (`uvicorn api:app --port 8000` from app/): /api/stats, /api/devs, /api/narratives, /api/recent, auto-refreshing page
