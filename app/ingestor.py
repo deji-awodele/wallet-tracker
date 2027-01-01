@@ -15,15 +15,22 @@ WS_URL = "wss://pumpportal.fun/api/data"
 SILENCE_LIMIT = 120  # seconds without any event -> reconnect
 
 
+def _log(msg: str) -> None:
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    print(f"[{stamp}] [ingestor] {msg}", flush=True)
+
+
 async def run(max_events: int | None = None) -> dict:
     conn = connect()
     stats = {"launches": 0, "migrations": 0, "reconnects": 0}
     seen = 0
+    backoff = 2  # seconds; reset once a connection actually delivers events
     while True:
         try:
             async with websockets.connect(WS_URL, ping_interval=20, proxy=True) as ws:
                 await ws.send(json.dumps({"method": "subscribeNewToken"}))
                 await ws.send(json.dumps({"method": "subscribeMigration"}))
+                _log("connected, subscribed to new tokens + migrations")
                 last = time.time()
                 while True:
                     try:
@@ -47,14 +54,16 @@ async def run(max_events: int | None = None) -> dict:
                         if upsert_migration(conn, ev, now):
                             stats["migrations"] += 1
                     seen += 1
+                    backoff = 2  # healthy connection: next drop retries fast
                     if max_events and seen >= max_events:
                         return stats
         except Exception as e:  # reconnect with backoff
             stats["reconnects"] += 1
-            print(f"[ingestor] reconnect ({e})", flush=True)
+            _log(f"reconnect in {backoff}s ({e})")
             if max_events:
                 raise
-            await asyncio.sleep(min(30, 2 ** min(stats["reconnects"], 5)))
+            await asyncio.sleep(backoff)
+            backoff = min(30, backoff * 2)
 
 
 if __name__ == "__main__":

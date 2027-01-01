@@ -56,8 +56,14 @@ CREATE TABLE IF NOT EXISTS paper_signals (
 
 def connect(path: Path = DB_PATH) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    # WAL + busy_timeout: ingestor, snapshot and health scans write/read the
+    # same file concurrently; without these a writer gets "database is
+    # locked" and the ingestor drops its websocket to reconnect.
+    conn = sqlite3.connect(path, timeout=30)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=30000")
+    conn.execute("PRAGMA synchronous=NORMAL")
     conn.executescript(SCHEMA)
     return conn
 
